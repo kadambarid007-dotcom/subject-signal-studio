@@ -1,43 +1,116 @@
-import { useEffect, useState } from "react";
-import { SUBJECTS, type Session, type Subject, useToday } from "@/lib/store";
+import { useEffect, useRef, useState } from "react";
+import { BookOpen, CalendarDays, Check, Clock3, Sparkles } from "lucide-react";
+import { isISODate } from "@/lib/study";
+import { SUBJECTS, useToday, type SessionDraft } from "@/lib/store";
 
-type Draft = Omit<Session, "id">;
-export function SessionForm({ initial, onSubmit, submitLabel, onCancel }: {
-  initial?: Draft; onSubmit: (d: Draft) => void; submitLabel: string; onCancel?: () => void;
-}) {
-  const [date, setDate] = useState(initial?.date ?? "");
+interface SessionFormProps {
+  initial?: SessionDraft;
+  onSubmit: (draft: SessionDraft) => boolean | void;
+  submitLabel: string;
+  onCancel?: () => void;
+  title?: string;
+}
+
+type FieldErrors = Partial<Record<"date" | "subject" | "minutes" | "confidence", string>>;
+const CUSTOM_SUBJECT = "__custom";
+
+export function SessionForm({ initial, onSubmit, submitLabel, onCancel, title }: SessionFormProps) {
   const today = useToday();
-  useEffect(() => { if (!date && today) setDate(today); }, [date, today]);
-  const [subject, setSubject] = useState<Subject>(initial?.subject ?? "Physics");
-  const [minutes, setMinutes] = useState(String(initial?.minutes ?? 60));
-  const [confidence, setConfidence] = useState(initial?.confidence ?? 3);
-  const [error, setError] = useState("");
+  const initialSubject = initial?.subject ?? "";
+  const initialCustom = initialSubject.length > 0 && !SUBJECTS.some((subject) => subject === initialSubject);
+  const [date, setDate] = useState(initial?.date ?? "");
+  const [subjectChoice, setSubjectChoice] = useState(initialCustom ? CUSTOM_SUBJECT : initialSubject);
+  const [customSubject, setCustomSubject] = useState(initialCustom ? initialSubject : "");
+  const [minutes, setMinutes] = useState(initial ? String(initial.minutes) : "");
+  const [confidence, setConfidence] = useState(initial?.confidence ?? 0);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const didSetInitialDate = useRef(Boolean(initial?.date));
+
+  useEffect(() => {
+    if (today && !didSetInitialDate.current) {
+      setDate(today);
+      didSetInitialDate.current = true;
+    }
+  }, [today]);
+
+  const clearError = (field: keyof FieldErrors) => {
+    setErrors((current) => ({ ...current, [field]: undefined }));
+  };
+
+  const reset = () => {
+    setDate(today);
+    setSubjectChoice("");
+    setCustomSubject("");
+    setMinutes("");
+    setConfidence(0);
+    setErrors({});
+  };
+
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const subject = (subjectChoice === CUSTOM_SUBJECT ? customSubject : subjectChoice).trim();
+    const nextErrors: FieldErrors = {};
+    if (!date) nextErrors.date = "Choose the date you studied.";
+    else if (!isISODate(date)) nextErrors.date = "Enter a valid calendar date.";
+    else if (today && date > today) nextErrors.date = "Study sessions cannot be dated in the future.";
+    if (!subject) nextErrors.subject = subjectChoice === CUSTOM_SUBJECT ? "Enter your custom subject name." : "Choose a subject.";
+    else if (subject.length > 60) nextErrors.subject = "Keep the subject name to 60 characters or fewer.";
+    if (!minutes.trim()) nextErrors.minutes = "Enter how many minutes you studied.";
+    else if (!Number.isInteger(Number(minutes)) || Number(minutes) <= 0) nextErrors.minutes = "Minutes must be a positive whole number.";
+    else if (Number(minutes) > 1440) nextErrors.minutes = "One session cannot exceed 1,440 minutes (24 hours).";
+    if (!Number.isInteger(confidence) || confidence < 1 || confidence > 5) nextErrors.confidence = "Choose a confidence rating from 1 to 5.";
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) return;
+    const result = onSubmit({ date, subject, minutes: Number(minutes), confidence });
+    if (result !== false) reset();
+  };
+
   return (
-    <form className="space-y-4" onSubmit={(e) => {
-      e.preventDefault();
-      const m = Number(minutes);
-      if (!date) return setError("Please choose a date.");
-      if (!Number.isFinite(m) || m < 1 || m > 1440) return setError("Minutes must be between 1 and 1440.");
-      setError("");
-      onSubmit({ date, subject, minutes: Math.round(m), confidence });
-    }}>
-      <label className="block"><span className="label">Date</span>
-        <input type="date" className="field" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-      <div><span className="label">Subject</span>
-        <div className="flex flex-wrap gap-2">{SUBJECTS.map((s) => (
-          <button type="button" key={s} onClick={() => setSubject(s)} className={`chip ${subject === s ? "chip-on" : ""}`}>{s}</button>
-        ))}</div></div>
-      <label className="block"><span className="label">Minutes studied</span>
-        <input type="number" min={1} max={1440} className="field" value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
-      <div><span className="label">Confidence (1–5)</span>
-        <div className="flex gap-2">{[1, 2, 3, 4, 5].map((n) => (
-          <button type="button" key={n} aria-label={`Confidence ${n}`} onClick={() => setConfidence(n)}
-            className={`chip h-11 w-11 justify-center text-base ${confidence === n ? "chip-on" : ""}`}>{n}</button>
-        ))}</div></div>
-      {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-      <div className="flex gap-2">
+    <form className="space-y-5" onSubmit={submit} noValidate>
+      {title && <h2 className="section-title">{title}</h2>}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <label className="block">
+          <span className="label"><CalendarDays className="h-4 w-4" />Date</span>
+          <input type="date" className="field" value={date} max={today || undefined} aria-label="Date" aria-invalid={Boolean(errors.date)} aria-describedby={errors.date ? "date-error" : undefined} onChange={(event) => { setDate(event.target.value); clearError("date"); }} />
+          {errors.date && <span id="date-error" className="field-error">{errors.date}</span>}
+        </label>
+        <label className="block">
+          <span className="label"><BookOpen className="h-4 w-4" />Subject</span>
+          <select className="field" value={subjectChoice} aria-label="Subject" aria-invalid={Boolean(errors.subject)} aria-describedby={errors.subject ? "subject-error" : undefined} onChange={(event) => { setSubjectChoice(event.target.value); clearError("subject"); }}>
+            <option value="">Choose a subject</option>
+            {SUBJECTS.map((subject) => <option key={subject} value={subject}>{subject}</option>)}
+            <option value={CUSTOM_SUBJECT}>Custom subject…</option>
+          </select>
+          {errors.subject && <span id="subject-error" className="field-error">{errors.subject}</span>}
+        </label>
+      </div>
+      {subjectChoice === CUSTOM_SUBJECT && (
+        <label className="block animate-in fade-in slide-in-from-top-1">
+          <span className="label"><Sparkles className="h-4 w-4" />Custom subject name</span>
+          <input className="field" value={customSubject} maxLength={60} placeholder="For example, Economics" aria-invalid={Boolean(errors.subject)} onChange={(event) => { setCustomSubject(event.target.value); clearError("subject"); }} />
+        </label>
+      )}
+      <label className="block">
+        <span className="label"><Clock3 className="h-4 w-4" />Minutes studied</span>
+        <input type="number" inputMode="numeric" min={1} max={1440} step={1} className="field" value={minutes} placeholder="For example, 45" aria-label="Minutes studied" aria-invalid={Boolean(errors.minutes)} aria-describedby={errors.minutes ? "minutes-error" : undefined} onChange={(event) => { setMinutes(event.target.value); clearError("minutes"); }} />
+        {errors.minutes ? <span id="minutes-error" className="field-error">{errors.minutes}</span> : <span className="field-hint">Enter a whole number between 1 and 1,440.</span>}
+      </label>
+      <fieldset>
+        <legend className="label">How confident do you feel?</legend>
+        <div className="grid grid-cols-5 gap-2" role="group" aria-label="Confidence from 1 to 5">
+          {[1, 2, 3, 4, 5].map((rating) => (
+            <button type="button" key={rating} aria-label={`Confidence ${rating}`} aria-pressed={confidence === rating} onClick={() => { setConfidence(rating); clearError("confidence"); }} className={`confidence-button ${confidence === rating ? "confidence-button-on" : ""}`}>
+              {confidence === rating ? <Check className="h-5 w-5" /> : rating}
+              <span className="sr-only">{rating} out of 5</span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>1 · Needs work</span><span>5 · Very confident</span></div>
+        {errors.confidence && <p className="field-error">{errors.confidence}</p>}
+      </fieldset>
+      <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row">
+        {onCancel && <button type="button" className="btn-secondary flex-1" onClick={onCancel}>Cancel</button>}
         <button type="submit" className="btn-primary flex-1">{submitLabel}</button>
-        {onCancel && <button type="button" className="btn-ghost" onClick={onCancel}>Cancel</button>}
       </div>
     </form>
   );

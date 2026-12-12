@@ -45,3 +45,7 @@ Common findings:
   handler.
 - Component defined inside a component: move it to module level.
 - File over 600 lines: move a component, hook or helper into its own file.
+
+## Architecture
+
+Study records are local-first in `src/lib/store.ts`; pure date, goal, streak, and analytics rules live in `src/lib/study.ts` so every view and test shares the same calculations and the app needs no backend.

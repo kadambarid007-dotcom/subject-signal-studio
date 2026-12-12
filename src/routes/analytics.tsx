@@ -1,72 +1,46 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Bar, BarChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useStore, useToday, fromISO, SUBJECTS, weekDays, fmt } from "@/lib/store";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { BookOpen, Gauge } from "lucide-react";
+import { PageHeader, EmptyState, SectionHeading } from "@/components/Feedback";
+import { SubjectDistributionChart, WeeklyProgressChart } from "@/components/Charts";
+import { SmartAlerts } from "@/components/SmartAlerts";
+import { formatDuration, subjectStats } from "@/lib/study";
+import { useStore, useToday } from "@/lib/store";
 
 export const Route = createFileRoute("/analytics")({
   head: () => ({ meta: [
     { title: "Study Analytics – StudySprint" },
-    { name: "description", content: "See time per subject, neglected subjects and low-confidence areas." },
+    { name: "description", content: "Explore subject distribution, rolling seven-day progress, confidence and dynamic study alerts." },
     { property: "og:title", content: "Study Analytics – StudySprint" },
-    { property: "og:description", content: "Charts and insights on your study habits." },
+    { property: "og:description", content: "Understand your subject balance and confidence with live study charts." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
   ] }),
   component: Analytics,
 });
 
-const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)", "var(--chart-7)"];
 
 function Analytics() {
-  const { sessions } = useStore();
+  const state = useStore();
   const today = useToday();
-  const total = sessions.reduce((a, s) => a + s.minutes, 0);
-  const thisWeek = new Set(weekDays(fromISO(today)));
-  const bySubject = SUBJECTS.map((sub) => {
-    const list = sessions.filter((s) => s.subject === sub);
-    const week = list.filter((s) => thisWeek.has(s.date)).reduce((a, s) => a + s.minutes, 0);
-    const min = list.reduce((a, s) => a + s.minutes, 0);
-    const conf = list.length ? list.reduce((a, s) => a + s.confidence, 0) / list.length : 0;
-    return { subject: sub, min, week, conf, count: list.length };
-  });
-  const avgWeek = bySubject.reduce((a, s) => a + s.week, 0) / SUBJECTS.length;
-  const neglected = bySubject.filter((s) => s.subject !== "Other" && (s.week === 0 || s.week < avgWeek * 0.5));
-  const lowConf = bySubject.filter((s) => s.count > 0 && s.conf < 3);
-  const weeks = Array.from({ length: 6 }, (_, i) => {
-    const ref = fromISO(today); ref.setDate(ref.getDate() - (5 - i) * 7);
-    const days = weekDays(ref); const set = new Set(days);
-    return { week: days[0]?.slice(5) ?? "", hours: +(sessions.filter((s) => set.has(s.date)).reduce((a, s) => a + s.minutes, 0) / 60).toFixed(1) };
-  });
-  if (!sessions.length) return <p className="card text-muted-foreground">Add some study sessions to see analytics.</p>;
+  const stats = subjectStats(state.sessions, today);
+  if (!state.sessions.length) return <div className="space-y-6"><PageHeader title="Study analytics" description="Charts and insights built from your saved study sessions." /><EmptyState icon={BookOpen} title="Nothing to analyse yet" description="Add a study session and your subject distribution, weekly progress and confidence chart will appear here." actionLabel="Add a study session" /></div>;
   return (
-    <div className="space-y-4">
-      <h1 className="font-display text-2xl font-bold">Study analytics</h1>
-      <div className="grid gap-4 md:grid-cols-2">
-        <section className="card"><h2 className="mb-2 font-display font-semibold">Time per subject</h2>
-          <div className="h-56"><ResponsiveContainer><PieChart>
-            <Pie data={bySubject.filter((s) => s.min)} dataKey="min" nameKey="subject" innerRadius={45} outerRadius={80}>
-              {bySubject.filter((s) => s.min).map((s) => <Cell key={s.subject} fill={COLORS[SUBJECTS.indexOf(s.subject)]} />)}
-            </Pie><Tooltip formatter={(v) => fmt(Number(v))} /></PieChart></ResponsiveContainer></div>
-          <ul className="space-y-1 text-sm">{bySubject.map((s, i) => (
-            <li key={s.subject} className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ background: COLORS[i] }} />
-              <span className="flex-1">{s.subject}</span><b>{fmt(s.min)}</b><span className="w-10 text-right text-muted-foreground">{total ? Math.round((s.min / total) * 100) : 0}%</span></li>
-          ))}</ul></section>
-        <section className="card"><h2 className="mb-2 font-display font-semibold">Weekly study hours (last 6 weeks)</h2>
-          <div className="h-56"><ResponsiveContainer><LineChart data={weeks}>
-            <XAxis dataKey="week" fontSize={12} /><YAxis fontSize={12} width={32} /><Tooltip />
-            <Line dataKey="hours" name="Hours" stroke="var(--primary)" strokeWidth={3} />
-          </LineChart></ResponsiveContainer></div></section>
-        <section className="card"><h2 className="mb-2 font-display font-semibold">Avg confidence by subject</h2>
-          <div className="h-48"><ResponsiveContainer><BarChart data={bySubject.map((s) => ({ ...s, conf: +s.conf.toFixed(1) }))}>
-            <XAxis dataKey="subject" fontSize={10} /><YAxis domain={[0, 5]} fontSize={12} width={24} /><Tooltip />
-            <Bar dataKey="conf" name="Confidence" radius={[6, 6, 0, 0]}>{bySubject.map((s, i) => <Cell key={s.subject} fill={COLORS[i]} />)}</Bar>
-          </BarChart></ResponsiveContainer></div></section>
-        <section className="card space-y-4">
-          <div><h2 className="font-display font-semibold">⚠️ Neglected this week</h2>
-            {neglected.length ? <div className="mt-2 flex flex-wrap gap-2">{neglected.map((s) => <span key={s.subject} className="chip chip-warn">{s.subject} · {fmt(s.week)}</span>)}</div>
-              : <p className="text-sm text-muted-foreground">Nice balance — nothing neglected!</p>}</div>
-          <div><h2 className="font-display font-semibold">📉 Low confidence (below 3)</h2>
-            {lowConf.length ? <div className="mt-2 flex flex-wrap gap-2">{lowConf.map((s) => <span key={s.subject} className="chip chip-warn">{s.subject} · {s.conf.toFixed(1)}/5</span>)}</div>
-              : <p className="text-sm text-muted-foreground">You feel confident in every subject.</p>}</div>
+    <div className="space-y-6">
+      <PageHeader eyebrow="Learn from your patterns" title="Study analytics" description="Every chart recalculates immediately when you add, edit, delete or import study records." />
+      <div className="grid gap-6 lg:grid-cols-2"><WeeklyProgressChart sessions={state.sessions} today={today} /><SubjectDistributionChart stats={stats} /></div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(300px,.8fr)]">
+        <section className="card min-w-0">
+          <SectionHeading icon={Gauge} title="Average confidence by subject" description="Scale from 1 (needs work) to 5 (very confident)." />
+          <div className="h-64" role="img" aria-label="Bar chart of average confidence by subject"><ResponsiveContainer width="100%" height="100%"><BarChart data={stats} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}><CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" /><XAxis dataKey="subject" axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 10 }} interval={0} angle={-20} textAnchor="end" height={58} /><YAxis domain={[0, 5]} ticks={[0, 1, 2, 3, 4, 5]} axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} /><Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: "12px" }} formatter={(value) => [`${Number(value).toFixed(1)} / 5`, "Average confidence"]} /><Bar dataKey="averageConfidence" radius={[7, 7, 2, 2]} maxBarSize={44}>{stats.map((stat, index) => <Cell key={stat.subject} fill={COLORS[index % COLORS.length]} />)}</Bar></BarChart></ResponsiveContainer></div>
         </section>
+        <SmartAlerts state={state} today={today} />
       </div>
+      <section className="card overflow-x-auto">
+        <SectionHeading title="Subject summary" description="All-time totals alongside the current rolling seven-day window." />
+        <table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="pb-3 font-medium">Subject</th><th className="pb-3 font-medium">Sessions</th><th className="pb-3 font-medium">Last 7 days</th><th className="pb-3 font-medium">All time</th><th className="pb-3 font-medium">Avg. confidence</th></tr></thead><tbody>{stats.map((stat) => <tr key={stat.subject} className="border-b last:border-0"><td className="py-3 font-semibold">{stat.subject}</td><td className="py-3">{stat.count}</td><td className="py-3">{formatDuration(stat.weekMinutes)}</td><td className="py-3">{formatDuration(stat.totalMinutes)}</td><td className="py-3">{stat.averageConfidence.toFixed(1)} / 5</td></tr>)}</tbody></table>
+      </section>
     </div>
   );
 }

@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AddRouteImport } from './routes/add'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
+import { Route as FocusRouteImport } from './routes/focus'
 import { Route as GoalRouteImport } from './routes/goal'
 import { Route as HistoryRouteImport } from './routes/history'
+import { Route as ToolsRouteImport } from './routes/tools'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -30,6 +32,11 @@ const AnalyticsRoute = AnalyticsRouteImport.update({
   path: '/analytics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FocusRoute = FocusRouteImport.update({
+  id: '/focus',
+  path: '/focus',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GoalRoute = GoalRouteImport.update({
   id: '/goal',
   path: '/goal',
@@ -40,43 +47,65 @@ const HistoryRoute = HistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsRoute = ToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/add': typeof AddRoute
   '/analytics': typeof AnalyticsRoute
+  '/focus': typeof FocusRoute
   '/goal': typeof GoalRoute
   '/history': typeof HistoryRoute
+  '/tools': typeof ToolsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/add': typeof AddRoute
   '/analytics': typeof AnalyticsRoute
+  '/focus': typeof FocusRoute
   '/goal': typeof GoalRoute
   '/history': typeof HistoryRoute
+  '/tools': typeof ToolsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/add': typeof AddRoute
   '/analytics': typeof AnalyticsRoute
+  '/focus': typeof FocusRoute
   '/goal': typeof GoalRoute
   '/history': typeof HistoryRoute
+  '/tools': typeof ToolsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/add' | '/analytics' | '/goal' | '/history'
+  fullPaths:
+    '/' | '/add' | '/analytics' | '/focus' | '/goal' | '/history' | '/tools'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/add' | '/analytics' | '/goal' | '/history'
-  id: '__root__' | '/' | '/add' | '/analytics' | '/goal' | '/history'
+  to: '/' | '/add' | '/analytics' | '/focus' | '/goal' | '/history' | '/tools'
+  id:
+    | '__root__'
+    | '/'
+    | '/add'
+    | '/analytics'
+    | '/focus'
+    | '/goal'
+    | '/history'
+    | '/tools'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AddRoute: typeof AddRoute
   AnalyticsRoute: typeof AnalyticsRoute
+  FocusRoute: typeof FocusRoute
   GoalRoute: typeof GoalRoute
   HistoryRoute: typeof HistoryRoute
+  ToolsRoute: typeof ToolsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -102,6 +131,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnalyticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/focus': {
+      id: '/focus'
+      path: '/focus'
+      fullPath: '/focus'
+      preLoaderRoute: typeof FocusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/goal': {
       id: '/goal'
       path: '/goal'
@@ -116,6 +152,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools': {
+      id: '/tools'
+      path: '/tools'
+      fullPath: '/tools'
+      preLoaderRoute: typeof ToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -123,8 +166,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AddRoute: AddRoute,
   AnalyticsRoute: AnalyticsRoute,
+  FocusRoute: FocusRoute,
   GoalRoute: GoalRoute,
   HistoryRoute: HistoryRoute,
+  ToolsRoute: ToolsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
