@@ -16,11 +16,15 @@ function load(): State {
     const raw = localStorage.getItem(KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (parsed && typeof parsed === "object" && "sessions" in parsed && "goalHours" in parsed) {
-      const p = parsed as State; // eslint-disable-line
-      state = { sessions: Array.isArray(p.sessions) ? p.sessions : [], goalHours: Number(p.goalHours) || 15 };
+      const sessions: unknown = parsed.sessions;
+      const goal = Number(parsed.goalHours);
+      state = { sessions: Array.isArray(sessions) ? (sessions.filter(isSession)) : [], goalHours: goal > 0 ? goal : 15 };
     } else state = EMPTY;
   } catch { state = EMPTY; }
   return state;
+}
+function isSession(x: unknown): x is Session {
+  return !!x && typeof x === "object" && "id" in x && "date" in x && "subject" in x && "minutes" in x && "confidence" in x;
 }
 function save(next: State) {
   state = next;
@@ -64,3 +68,10 @@ export function fmt(min: number) {
   const h = Math.floor(min / 60), m = min % 60;
   return h ? `${h}h ${m}m` : `${m}m`;
 }
+
+const todaySub = (l: () => void) => { const t = setInterval(l, 60000); return () => clearInterval(t); };
+/** Today's date as ISO string; re-checks every minute. */
+export function useToday(): string {
+  return useSyncExternalStore(todaySub, () => toISO(new Date()), () => "");
+}
+export function fromISO(iso: string): Date { return iso ? new Date(`${iso}T00:00:00`) : new Date(0); }

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
-import { useStore, weekDays, weekMinutes, toISO, fmt } from "@/lib/store";
+import { useStore, useToday, fromISO, weekDays, weekMinutes, fmt } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -16,9 +16,10 @@ const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function Dashboard() {
   const { sessions, goalHours } = useStore();
-  const now = new Date();
+  const todayISO = useToday();
+  const now = fromISO(todayISO);
   const total = sessions.reduce((a, s) => a + s.minutes, 0);
-  const today = sessions.filter((s) => s.date === toISO(now)).reduce((a, s) => a + s.minutes, 0);
+  const today = sessions.filter((s) => s.date === todayISO).reduce((a, s) => a + s.minutes, 0);
   const week = weekMinutes(sessions, now);
   const pct = Math.min(100, Math.round((week / 60 / goalHours) * 100));
   const data = weekDays(now).map((d, i) => ({ day: DAY[i], min: sessions.filter((s) => s.date === d).reduce((a, s) => a + s.minutes, 0) }));

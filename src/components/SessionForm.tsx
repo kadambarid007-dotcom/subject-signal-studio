@@ -1,11 +1,13 @@
-import { useState } from "react";
-import { SUBJECTS, type Session, type Subject, toISO } from "@/lib/store";
+import { useEffect, useState } from "react";
+import { SUBJECTS, type Session, type Subject, useToday } from "@/lib/store";
 
 type Draft = Omit<Session, "id">;
 export function SessionForm({ initial, onSubmit, submitLabel, onCancel }: {
   initial?: Draft; onSubmit: (d: Draft) => void; submitLabel: string; onCancel?: () => void;
 }) {
-  const [date, setDate] = useState(initial?.date ?? toISO(new Date()));
+  const [date, setDate] = useState(initial?.date ?? "");
+  const today = useToday();
+  useEffect(() => { if (!date && today) setDate(today); }, [date, today]);
   const [subject, setSubject] = useState<Subject>(initial?.subject ?? "Physics");
   const [minutes, setMinutes] = useState(String(initial?.minutes ?? 60));
   const [confidence, setConfidence] = useState(initial?.confidence ?? 3);

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { useStore, setGoal, weekMinutes } from "@/lib/store";
+import { useStore, useToday, fromISO, setGoal, weekMinutes } from "@/lib/store";
 
 export const Route = createFileRoute("/goal")({
   head: () => ({ meta: [
@@ -15,9 +15,10 @@ export const Route = createFileRoute("/goal")({
 
 function GoalPage() {
   const { sessions, goalHours } = useStore();
+  const today = useToday();
   const [val, setVal] = useState(String(goalHours));
   useEffect(() => setVal(String(goalHours)), [goalHours]);
-  const hours = weekMinutes(sessions, new Date()) / 60;
+  const hours = weekMinutes(sessions, fromISO(today)) / 60;
   const pct = Math.min(100, Math.round((hours / goalHours) * 100));
   return (
     <div className="mx-auto max-w-lg space-y-4">

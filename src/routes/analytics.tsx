@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Bar, BarChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useStore, SUBJECTS, weekDays, fmt } from "@/lib/store";
+import { useStore, useToday, fromISO, SUBJECTS, weekDays, fmt } from "@/lib/store";
 
 export const Route = createFileRoute("/analytics")({
   head: () => ({ meta: [
@@ -16,8 +16,9 @@ const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--cha
 
 function Analytics() {
   const { sessions } = useStore();
+  const today = useToday();
   const total = sessions.reduce((a, s) => a + s.minutes, 0);
-  const thisWeek = new Set(weekDays(new Date()));
+  const thisWeek = new Set(weekDays(fromISO(today)));
   const bySubject = SUBJECTS.map((sub) => {
     const list = sessions.filter((s) => s.subject === sub);
     const week = list.filter((s) => thisWeek.has(s.date)).reduce((a, s) => a + s.minutes, 0);
@@ -29,7 +30,7 @@ function Analytics() {
   const neglected = bySubject.filter((s) => s.subject !== "Other" && (s.week === 0 || s.week < avgWeek * 0.5));
   const lowConf = bySubject.filter((s) => s.count > 0 && s.conf < 3);
   const weeks = Array.from({ length: 6 }, (_, i) => {
-    const ref = new Date(); ref.setDate(ref.getDate() - (5 - i) * 7);
+    const ref = fromISO(today); ref.setDate(ref.getDate() - (5 - i) * 7);
     const days = weekDays(ref); const set = new Set(days);
     return { week: days[0]?.slice(5) ?? "", hours: +(sessions.filter((s) => set.has(s.date)).reduce((a, s) => a + s.minutes, 0) / 60).toFixed(1) };
   });
