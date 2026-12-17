@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, calculateStreaks, examDateError, formatDuration, goalProgress, neglectedSubjects, orderedRange, remainingMinutes, rollingDays, sessionDateError, subjectStats, weeklyProgress, weekMinutes } from "@/lib/study";
+import { addDays, calculateStreaks, examDateError, formatDisplayDate, formatDuration, goalProgress, neglectedSubjects, orderedRange, remainingMinutes, rollingDays, sessionDateError, subjectStats, weeklyProgress, weekMinutes } from "@/lib/study";
 import { validateBackup, type Session } from "@/lib/store";
 
 const TODAY = "2026-12-12";
@@ -113,6 +113,11 @@ describe("date selection rules", () => {
     expect(examDateError(TODAY, TODAY)).toBe("");
     expect(examDateError("2027-01-20", TODAY)).toBe("");
     expect(examDateError("2026-12-11", TODAY)).toContain("past");
+  });
+
+  it("shows a picked date with the day first and the month by name", () => {
+    expect(formatDisplayDate("2026-12-05")).toBe("5 Dec 2026");
+    expect(formatDisplayDate("2026-01-17")).toBe("17 Jan 2026");
   });
 
   it("keeps a history date range in order around the date just picked", () => {

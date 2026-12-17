@@ -7,3 +7,5 @@
 - [x] Polish responsive mint/teal design, mobile navigation, dark mode, feedback, and accessible states.
 - [x] Add rule/calculation tests and run the ten requested acceptance scenarios, including mobile.
 - [x] Remove temporary test data, finish README screenshots, and verify the final build.
+- [x] Replace the browser date picker with the app's own calendar on every date field.
+- [x] Re-verify every feature in the running app after the calendar change.

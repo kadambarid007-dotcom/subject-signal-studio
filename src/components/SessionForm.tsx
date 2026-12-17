@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, CalendarDays, Check, Clock3, Sparkles } from "lucide-react";
+import { DateField } from "@/components/DateField";
 import { sessionDateError } from "@/lib/study";
 import { SUBJECTS, useToday, type SessionDraft } from "@/lib/store";
 
@@ -82,11 +83,11 @@ export function SessionForm({ initial, onSubmit, submitLabel, onCancel, title }:
     <form className="space-y-5" onSubmit={submit} noValidate>
       {title && <h2 className="section-title">{title}</h2>}
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="block">
+        <div className="block">
           <span className="label"><CalendarDays className="h-4 w-4" />Date</span>
-          <input type="date" className="field" value={date} aria-label="Date" aria-invalid={Boolean(errors.date)} aria-describedby={errors.date ? "date-error" : undefined} onChange={(event) => changeDate(event.target.value)} />
+          <DateField label="Date" value={date} today={today} invalid={Boolean(errors.date)} {...(errors.date ? { describedBy: "date-error" } : {})} onChange={changeDate} />
           {errors.date && <span id="date-error" className="field-error">{errors.date}</span>}
-        </label>
+        </div>
         <label className="block">
           <span className="label"><BookOpen className="h-4 w-4" />Subject</span>
           <select className="field" value={subjectChoice} aria-label="Subject" aria-invalid={Boolean(errors.subject)} aria-describedby={errors.subject ? "subject-error" : undefined} onChange={(event) => { setSubjectChoice(event.target.value); clearError("subject"); }}>

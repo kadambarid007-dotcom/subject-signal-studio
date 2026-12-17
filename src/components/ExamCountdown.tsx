@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CalendarDays, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { SectionHeading } from "@/components/Feedback";
+import { DateField } from "@/components/DateField";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { daysBetween, examDateError } from "@/lib/study";
 import { addExam, deleteExam, type StudyState } from "@/lib/store";
@@ -27,7 +28,7 @@ export function ExamCountdown({ state, today }: { state: StudyState; today: stri
         } catch { toast.error("Could not save the exam", { description: "Check browser storage permissions and try again." }); }
       }} noValidate>
         <label><span className="label">Exam name</span><input className="field" aria-label="Exam name" value={name} maxLength={100} placeholder="For example, Physics final" onChange={(event) => { setName(event.target.value); setError(""); }} /></label>
-        <label><span className="label">Exam date</span><input type="date" className="field" aria-label="Exam date" value={date} onChange={(event) => { setDate(event.target.value); setError(event.target.value ? examDateError(event.target.value, today) : ""); }} /></label>
+        <div><span className="label">Exam date</span><DateField label="Exam date" value={date} today={today} onChange={(value) => { setDate(value); setError(examDateError(value, today)); }} /></div>
         <button type="submit" className="btn-primary self-end">Add exam</button>
         {error && <p className="field-error sm:col-span-3">{error}</p>}
       </form>

@@ -37,6 +37,15 @@ export function orderedRange(from: string, to: string, changed: "from" | "to"): 
   return changed === "from" ? { from, to: from } : { from: to, to };
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Shows a saved date as day, month name, year (17 Dec 2026) so day and month cannot be confused. */
+export function formatDisplayDate(iso: string): string {
+  if (!isISODate(iso)) return iso;
+  const [year, month, day] = iso.split("-");
+  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? month} ${year}`;
+}
+
 export function addDays(iso: string, amount: number): string {
   const date = fromISO(iso);
   date.setDate(date.getDate() + amount);
