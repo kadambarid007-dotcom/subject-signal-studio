@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, CalendarDays, Check, Clock3, Sparkles } from "lucide-react";
-import { isISODate } from "@/lib/study";
+import { sessionDateError } from "@/lib/study";
 import { SUBJECTS, useToday, type SessionDraft } from "@/lib/store";
 
 interface SessionFormProps {
@@ -13,18 +13,20 @@ interface SessionFormProps {
 
 type FieldErrors = Partial<Record<"date" | "subject" | "minutes" | "confidence", string>>;
 const CUSTOM_SUBJECT = "__custom";
+/** The date chosen on the new-session form, kept while the user visits other pages. */
+const draft = { date: "" };
 
 export function SessionForm({ initial, onSubmit, submitLabel, onCancel, title }: SessionFormProps) {
   const today = useToday();
   const initialSubject = initial?.subject ?? "";
   const initialCustom = initialSubject.length > 0 && !SUBJECTS.some((subject) => subject === initialSubject);
-  const [date, setDate] = useState(initial?.date ?? "");
+  const [date, setDate] = useState(() => initial?.date ?? draft.date);
   const [subjectChoice, setSubjectChoice] = useState(initialCustom ? CUSTOM_SUBJECT : initialSubject);
   const [customSubject, setCustomSubject] = useState(initialCustom ? initialSubject : "");
   const [minutes, setMinutes] = useState(initial ? String(initial.minutes) : "");
   const [confidence, setConfidence] = useState(initial?.confidence ?? 0);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const didSetInitialDate = useRef(Boolean(initial?.date));
+  const didSetInitialDate = useRef(Boolean(date));
 
   useEffect(() => {
     if (today && !didSetInitialDate.current) {
@@ -37,7 +39,19 @@ export function SessionForm({ initial, onSubmit, submitLabel, onCancel, title }:
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
+  const changeDate = (value: string) => {
+    setDate(value);
+    didSetInitialDate.current = true;
+    if (!initial) draft.date = value;
+    const message = value ? sessionDateError(value, today) : "";
+    setErrors((current) => {
+      const { date: _previous, ...rest } = current;
+      return message ? { ...rest, date: message } : rest;
+    });
+  };
+
   const reset = () => {
+    draft.date = "";
     setDate(today);
     setSubjectChoice("");
     setCustomSubject("");
@@ -50,9 +64,8 @@ export function SessionForm({ initial, onSubmit, submitLabel, onCancel, title }:
     event.preventDefault();
     const subject = (subjectChoice === CUSTOM_SUBJECT ? customSubject : subjectChoice).trim();
     const nextErrors: FieldErrors = {};
-    if (!date) nextErrors.date = "Choose the date you studied.";
-    else if (!isISODate(date)) nextErrors.date = "Enter a valid calendar date.";
-    else if (today && date > today) nextErrors.date = "Study sessions cannot be dated in the future.";
+    const dateMessage = sessionDateError(date, today);
+    if (dateMessage) nextErrors.date = dateMessage;
     if (!subject) nextErrors.subject = subjectChoice === CUSTOM_SUBJECT ? "Enter your custom subject name." : "Choose a subject.";
     else if (subject.length > 60) nextErrors.subject = "Keep the subject name to 60 characters or fewer.";
     if (!minutes.trim()) nextErrors.minutes = "Enter how many minutes you studied.";
@@ -71,7 +84,7 @@ export function SessionForm({ initial, onSubmit, submitLabel, onCancel, title }:
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="block">
           <span className="label"><CalendarDays className="h-4 w-4" />Date</span>
-          <input type="date" className="field" value={date} max={today || undefined} aria-label="Date" aria-invalid={Boolean(errors.date)} aria-describedby={errors.date ? "date-error" : undefined} onChange={(event) => { setDate(event.target.value); clearError("date"); }} />
+          <input type="date" className="field" value={date} aria-label="Date" aria-invalid={Boolean(errors.date)} aria-describedby={errors.date ? "date-error" : undefined} onChange={(event) => changeDate(event.target.value)} />
           {errors.date && <span id="date-error" className="field-error">{errors.date}</span>}
         </label>
         <label className="block">

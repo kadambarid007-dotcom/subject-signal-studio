@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, calculateStreaks, formatDuration, goalProgress, neglectedSubjects, remainingMinutes, rollingDays, subjectStats, weeklyProgress, weekMinutes } from "@/lib/study";
+import { addDays, calculateStreaks, examDateError, formatDuration, goalProgress, neglectedSubjects, orderedRange, remainingMinutes, rollingDays, sessionDateError, subjectStats, weeklyProgress, weekMinutes } from "@/lib/study";
 import { validateBackup, type Session } from "@/lib/store";
 
 const TODAY = "2026-12-12";
@@ -97,5 +97,28 @@ describe("backup validation", () => {
 
   it("accepts a valid backup and preserves the default 15-hour goal", () => {
     expect(validateBackup({ app: "StudySprint", version: 2, sessions: [maths], goalHours: 15, exams: [], revised: {} }, TODAY)).toEqual({ sessions: [maths], goalHours: 15, exams: [], revised: {} });
+  });
+});
+
+describe("date selection rules", () => {
+  it("accepts today and earlier dates for a study session and rejects future dates", () => {
+    expect(sessionDateError(TODAY, TODAY)).toBe("");
+    expect(sessionDateError("2026-12-01", TODAY)).toBe("");
+    expect(sessionDateError("2026-12-13", TODAY)).toContain("future");
+    expect(sessionDateError("", TODAY)).toBe("Choose the date you studied.");
+    expect(sessionDateError("2026-02-30", TODAY)).toBe("Enter a valid calendar date.");
+  });
+
+  it("accepts today and future dates for an exam and rejects past dates", () => {
+    expect(examDateError(TODAY, TODAY)).toBe("");
+    expect(examDateError("2027-01-20", TODAY)).toBe("");
+    expect(examDateError("2026-12-11", TODAY)).toContain("past");
+  });
+
+  it("keeps a history date range in order around the date just picked", () => {
+    expect(orderedRange("2026-12-10", "2026-12-05", "from")).toEqual({ from: "2026-12-10", to: "2026-12-10" });
+    expect(orderedRange("2026-12-10", "2026-12-05", "to")).toEqual({ from: "2026-12-05", to: "2026-12-05" });
+    expect(orderedRange("2026-12-01", "2026-12-05", "from")).toEqual({ from: "2026-12-01", to: "2026-12-05" });
+    expect(orderedRange("2026-12-10", "", "from")).toEqual({ from: "2026-12-10", to: "" });
   });
 });

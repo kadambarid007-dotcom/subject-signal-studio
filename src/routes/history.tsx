@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { SessionForm } from "@/components/SessionForm";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState, PageHeader } from "@/components/Feedback";
-import { addDays, formatDuration, sortSessions } from "@/lib/study";
+import { addDays, formatDuration, orderedRange, sortSessions } from "@/lib/study";
 import { deleteSession, updateSession, useStore, useToday, type Session } from "@/lib/store";
 
 export const Route = createFileRoute("/history")({
@@ -43,6 +43,12 @@ function HistoryPage() {
     setTo(today);
     setFrom(value === "today" ? today : addDays(today, value === "7" ? -6 : -29));
   };
+  const changeRange = (nextFrom: string, nextTo: string, changed: "from" | "to") => {
+    const range = orderedRange(nextFrom, nextTo, changed);
+    setFrom(range.from);
+    setTo(range.to);
+    setPreset("custom");
+  };
   const clearFilters = () => { setQuery(""); setSubject("all"); setPreset("all"); setFrom(""); setTo(""); };
   const list = sortSessions(sessions).filter((session) => {
     const matchesQuery = session.subject.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
@@ -61,8 +67,8 @@ function HistoryPage() {
           <label className="block lg:col-span-2"><span className="label">Search by subject</span><span className="relative block"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><input type="search" className="field pl-9" aria-label="Search by subject" placeholder="Try Maths or Physics" value={query} onChange={(event) => setQuery(event.target.value)} /></span></label>
           <label className="block"><span className="label">Subject category</span><select className="field" aria-label="Subject category" value={subject} onChange={(event) => setSubject(event.target.value)}><option value="all">All subjects</option>{subjects.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
           <label className="block"><span className="label">Date preset</span><select className="field" aria-label="Date preset" value={preset} onChange={(event) => { if (isPreset(event.target.value)) applyPreset(event.target.value); }}><option value="all">All dates</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="custom">Custom range</option></select></label>
-          <label className="block"><span className="label">From date</span><input type="date" className="field" aria-label="From date" max={to || today} value={from} onChange={(event) => { setFrom(event.target.value); setPreset("custom"); }} /></label>
-          <label className="block"><span className="label">To date</span><input type="date" className="field" aria-label="To date" min={from || undefined} max={today} value={to} onChange={(event) => { setTo(event.target.value); setPreset("custom"); }} /></label>
+          <label className="block"><span className="label">From date</span><input type="date" className="field" aria-label="From date" value={from} onChange={(event) => changeRange(event.target.value, to, "from")} /></label>
+          <label className="block"><span className="label">To date</span><input type="date" className="field" aria-label="To date" value={to} onChange={(event) => changeRange(from, event.target.value, "to")} /></label>
           <div className="flex items-end md:col-span-2"><button type="button" className="btn-secondary w-full" onClick={clearFilters} disabled={!hasFilters}><FilterX className="h-4 w-4" />Clear filters</button></div>
         </div>
         <p className="border-t pt-3 text-sm text-muted-foreground" aria-live="polite"><strong className="text-foreground">{list.length}</strong> matching {list.length === 1 ? "record" : "records"} <span>· {sessions.length} saved in total</span></p>

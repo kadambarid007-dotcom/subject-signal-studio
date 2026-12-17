@@ -16,6 +16,27 @@ export function isISODate(value: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+/** Study sessions may be dated today or earlier; returns the message to show, or "" when the date is allowed. */
+export function sessionDateError(date: string, today: string): string {
+  if (!date) return "Choose the date you studied.";
+  if (!isISODate(date)) return "Enter a valid calendar date.";
+  if (today && date > today) return "Study sessions cannot be dated in the future. Choose today or an earlier date.";
+  return "";
+}
+
+/** Exams may be dated today or later; returns the message to show, or "" when the date is allowed. */
+export function examDateError(date: string, today: string): string {
+  if (!isISODate(date)) return "Choose a valid exam date.";
+  if (today && date < today) return "Exam date cannot be in the past. Choose today or a later date.";
+  return "";
+}
+
+/** Keeps a From/To range in order: the end that was just picked wins and the other end follows it. */
+export function orderedRange(from: string, to: string, changed: "from" | "to"): { from: string; to: string } {
+  if (!from || !to || from <= to) return { from, to };
+  return changed === "from" ? { from, to: from } : { from: to, to };
+}
+
 export function addDays(iso: string, amount: number): string {
   const date = fromISO(iso);
   date.setDate(date.getDate() + amount);
